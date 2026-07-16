@@ -1,0 +1,117 @@
+# Student Model Configuration — NISAR S-Band Fine-Tuning
+# Full Knowledge Distillation from frozen C-Band teacher
+
+# ─── Model ────────────────────────────────────────────────────────────────────
+model:
+  family: segformer
+  variant: b0
+  checkpoint: nvidia/segformer-b0-finetuned-ade-512-512
+  num_labels: 2
+  ignore_index: 255
+  input_channels: 2                     # HH + HV (NISAR S-Band)
+  pretrain_channels: 4
+
+# ─── Teacher ──────────────────────────────────────────────────────────────────
+teacher:
+  checkpoint: weights/teacher/best_model.pth
+  variant: b0
+  frozen: true                          # Teacher weights are frozen
+
+# ─── Data ─────────────────────────────────────────────────────────────────────
+data:
+  sensor: sband
+  raw_dir: data/raw/sband
+  processed_dir: data/processed/sband
+  masks_dir: data/masks/sband
+  splits_dir: data/splits
+  cband_processed_dir: data/processed/cband   # For unlabeled distillation
+  patch_size: 1024
+  patch_stride: 512
+  norm_percentile_low: 1.0
+  norm_percentile_high: 99.0
+  num_workers: 8
+  pin_memory: true
+
+# ─── Optimizer ────────────────────────────────────────────────────────────────
+optimizer:
+  name: adamw
+  lr: 1.0e-5                            # Lower LR for fine-tuning
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+# ─── LR Scheduler ─────────────────────────────────────────────────────────────
+scheduler:
+  name: cosine_with_warmup
+  warmup_epochs: 2
+  min_lr: 1.0e-8
+
+# ─── Training ─────────────────────────────────────────────────────────────────
+training:
+  epochs: 30
+  batch_size_per_gpu: 4
+  eval_batch_size: 4
+  gradient_accumulation_steps: 4
+  fp16: true
+  fp16_format: ieee
+  seed: 42
+  log_interval: 10
+  eval_strategy: epoch
+  save_strategy: epoch
+  save_total_limit: 5
+  metric_for_best_model: eval_water_iou
+  greater_is_better: true
+  load_best_model_at_end: true
+
+# ─── Loss ─────────────────────────────────────────────────────────────────────
+loss:
+  type: combined_kd                     # Task + Soft-label KD + Feature KD
+  ignore_index: 255
+  reduction: mean
+  alpha: 0.4                            # Weight for task loss (CE)
+  beta: 0.3                             # Weight for soft-label KD (KL-div)
+  gamma: 0.3                            # Weight for feature alignment loss
+  kd_temperature: 4.0                   # Temperature for soft labels
+
+# ─── Knowledge Distillation ───────────────────────────────────────────────────
+distillation:
+  type: full                            # Full KD: soft + feature + attention
+  temperature: 4.0
+  feature_stages: [0, 1, 2, 3]         # All 4 SegFormer encoder stages
+  feature_loss_type: l2                 # L2 loss on features
+  attention_transfer: true              # Attention map transfer
+  attention_loss_weight: 0.1
+
+# ─── Augmentation ─────────────────────────────────────────────────────────────
+augmentation:
+  enabled: true
+  random_flip_h: 0.5
+  random_flip_v: 0.25
+  random_rotate_90: 0.5
+  random_brightness: 0.15
+  speckle_noise: 0.1
+  elastic_deform: false
+  cutout_prob: 0.1
+  cutout_max_holes: 2
+  cutout_max_size: 128
+
+# ─── Evaluation ───────────────────────────────────────────────────────────────
+evaluation:
+  metrics: [water_iou, mean_iou, pixel_accuracy, recall, precision, overall_accuracy]
+  upsampling: bilinear
+  multi_pass_inference: false
+  multi_pass_n: 3
+
+# ─── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  tensorboard: true
+  tensorboard_dir: runs/student
+  wandb: false
+  wandb_project: nisar-water-segmentation
+  wandb_run_name: student-b0-sband-full-kd
+
+# ─── Output ───────────────────────────────────────────────────────────────────
+output:
+  checkpoint_dir: weights/student
+  best_model_name: best_model.pth
+  results_dir: results/student

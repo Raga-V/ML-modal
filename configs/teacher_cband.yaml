@@ -1,0 +1,102 @@
+# Teacher Model Configuration — C-Band SAR (Sentinel-1 + EOS-04)
+# Exact hyperparameters from reference paper
+
+# ─── Model ────────────────────────────────────────────────────────────────────
+model:
+  family: segformer
+  variant: b0                           # b0 (3.7M params) or b1 (14M params)
+  checkpoint: nvidia/segformer-b0-finetuned-ade-512-512
+  num_labels: 2                         # binary: water / non-water
+  ignore_index: 255                     # pixels to ignore in loss/metrics
+  input_channels: 2                     # HH + HV
+  pretrain_channels: 4                  # ADE20K model uses RGB+NIR (4ch)
+  # Channel adaptation: average pretrained weights to match 2 SAR channels
+
+# ─── Data ─────────────────────────────────────────────────────────────────────
+data:
+  sensor: cband                         # cband | sband
+  raw_dir: data/raw/cband
+  processed_dir: data/processed/cband
+  masks_dir: data/masks
+  splits_dir: data/splits
+  patch_size: 1024                      # 1024×1024 patches (from paper)
+  patch_stride: 512                     # 50% overlap for training patches
+  norm_percentile_low: 1.0              # 1% percentile for normalization
+  norm_percentile_high: 99.0            # 99% percentile for normalization
+  num_workers: 8
+  pin_memory: true
+
+# ─── Optimizer ────────────────────────────────────────────────────────────────
+optimizer:
+  name: adamw
+  lr: 6.0e-5                            # From paper: 6×10⁻⁵
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+# ─── LR Scheduler ─────────────────────────────────────────────────────────────
+scheduler:
+  name: cosine_with_warmup
+  warmup_epochs: 2
+  min_lr: 1.0e-7
+
+# ─── Training ─────────────────────────────────────────────────────────────────
+training:
+  epochs: 50                            # From paper: 50 epochs
+  batch_size_per_gpu: 4                 # From paper: 4 per GPU
+  eval_batch_size: 4
+  gradient_accumulation_steps: 4        # From paper: 4 steps
+  fp16: true                            # Mixed precision (IEEE FP16)
+  fp16_format: ieee                     # IEEE FP16 (not bfloat16)
+  seed: 42
+  log_interval: 10                      # Log every N steps
+  eval_strategy: epoch                  # Evaluate every epoch
+  save_strategy: epoch                  # Save checkpoint every epoch
+  save_total_limit: 5                   # Keep last 5 checkpoints
+  metric_for_best_model: eval_water_iou # Best model by Water IoU
+  greater_is_better: true
+  load_best_model_at_end: true          # Load best at end (not last)
+  dataloader_drop_last: true
+
+# ─── Loss ─────────────────────────────────────────────────────────────────────
+loss:
+  type: cross_entropy                   # From paper: Cross-Entropy Loss
+  ignore_index: 255
+  reduction: mean                       # From paper: mean over valid pixels
+  class_weights: null                   # From paper: uniform (no weighting)
+  dice_weight: 0.0                      # No dice loss in teacher (pure CE)
+
+# ─── Augmentation ─────────────────────────────────────────────────────────────
+augmentation:
+  enabled: true
+  random_flip_h: 0.5
+  random_flip_v: 0.25
+  random_rotate_90: 0.5
+  random_brightness: 0.2               # SAR intensity jitter
+  speckle_noise: 0.1                   # Simulate SAR speckle
+  elastic_deform: false                 # Keep geometric integrity
+  cutout_prob: 0.1
+  cutout_max_holes: 2
+  cutout_max_size: 128
+
+# ─── Evaluation ───────────────────────────────────────────────────────────────
+evaluation:
+  metrics: [water_iou, mean_iou, pixel_accuracy, recall, precision, overall_accuracy]
+  upsampling: bilinear                  # From paper: bilinear interpolation
+  validation_samples: 100              # From paper: stratified 100 samples
+  multi_pass_inference: false           # Single pass (sufficient per paper)
+  multi_pass_n: 3                       # N passes if enabled
+
+# ─── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  tensorboard: true
+  tensorboard_dir: runs/teacher
+  wandb: false
+  wandb_project: nisar-water-segmentation
+  wandb_run_name: teacher-b0-cband
+
+# ─── Output ───────────────────────────────────────────────────────────────────
+output:
+  checkpoint_dir: weights/teacher
+  best_model_name: best_model.pth
+  results_dir: results/teacher

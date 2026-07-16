@@ -1,0 +1,42 @@
+# Full Knowledge Distillation Configuration
+# Covers: Soft-label KD + Feature Alignment + Attention Transfer
+
+distillation:
+  # ─── General ──────────────────────────────────────────────────────────────
+  mode: full                            # full | soft_only | feature_only
+  teacher_frozen: true                  # Always freeze teacher during distillation
+
+  # ─── Soft-Label KD ────────────────────────────────────────────────────────
+  soft_label:
+    enabled: true
+    temperature: 4.0                    # Smoothing temperature (>1 = softer)
+    loss: kl_divergence                 # KL-div between teacher/student softmax
+    weight: 0.3                         # β in total loss
+
+  # ─── Feature-Level Alignment ──────────────────────────────────────────────
+  feature_alignment:
+    enabled: true
+    stages: [0, 1, 2, 3]               # All 4 SegFormer MiT encoder stages
+    loss: mse                           # MSE / L2 between feature maps
+    weight: 0.3                         # γ in total loss
+    use_adapter: true                   # 1×1 conv adapters if dims differ
+    normalize_features: true            # L2-normalize features before MSE
+
+  # ─── Attention Transfer ───────────────────────────────────────────────────
+  attention_transfer:
+    enabled: true
+    stages: [0, 1, 2, 3]
+    loss: l2                            # L2 on normalized attention maps
+    weight: 0.1                         # Additional weight inside γ budget
+    pool_heads: mean                    # mean | max pooling over attention heads
+
+  # ─── Task Loss ────────────────────────────────────────────────────────────
+  task_loss:
+    enabled: true
+    type: cross_entropy
+    weight: 0.4                         # α in total loss
+    ignore_index: 255
+
+  # ─── Total Loss Formula ───────────────────────────────────────────────────
+  # L_total = α * L_task + β * L_soft + γ * (L_feature + λ_att * L_attention)
+  # where α=0.4, β=0.3, γ=0.3, λ_att=0.1
