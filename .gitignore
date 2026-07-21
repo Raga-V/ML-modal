@@ -1,0 +1,48 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.env
+venv/
+env/
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+
+# Data (large files)
+data/raw/
+data/processed/
+data/masks/
+*.tif
+*.tiff
+*.h5
+*.hdf5
+*.nc
+*.zip
+
+# Weights
+weights/pretrained/
+weights/teacher/*.pth
+weights/student/*.pth
+*.ckpt
+
+# Logs
+runs/
+logs/
+*.log
+wandb/
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
