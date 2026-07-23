@@ -11,7 +11,12 @@
 
 This project trains a **SegFormer-based teacher model** on C-Band SAR data (Sentinel-1 + EOS-04) to achieve state-of-the-art water body segmentation (Water IoU ≥ 0.95), then **fine-tunes a student model** on NISAR S-Band data using **Full Knowledge Distillation** — including soft-label KD, feature-level alignment, and attention transfer across all SegFormer encoder stages.
 
-### Key Results (Reference Paper — C-Band Teacher)
+### Key Results (Reference Paper — C-Band Teacher)(base) [nrsc@localhost ML-modal]$ python preprocessing/dataset_builder.py --sensor cband --input data/raw/cband --output data/processed/cband
+Traceback (most recent call last):
+  File "/home/nrsc/Water-Segmentation-Model/ML-modal/preprocessing/dataset_builder.py", line 30, in <module>
+    from preprocessing.noise_filter import noise_filter_raw
+ModuleNotFoundError: No module named 'preprocessing'
+(base) [nrsc@localhost ML-modal]$ 
 | Metric | SegFormer-B0 | SegFormer-B1 |
 |---|---|---|
 | Water IoU | **0.9580** | 0.9521 |
@@ -216,5 +221,6 @@ The original SegFormer (ADE20K pretrained) uses 4 input channels (RGB + NIR). Fo
 
 Based on the methodology from:
 > Kadapala, B.K.R., Hakeem, K.A., Cheruvupally, S.K. et al. "A Connected Pixels Based Approach for Surface Water Layer Extraction from EOS-04 Medium Resolution ScanSAR (MRS) Data." J Indian Soc Remote Sens 52, 2727–2737 (2024).
-#   M L - m o d a l  
+#   M L - m o d a l 
+ 
  
