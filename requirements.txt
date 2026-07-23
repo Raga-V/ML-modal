@@ -8,7 +8,7 @@ transformers>=4.35.0
 accelerate>=0.24.0
 
 # Geospatial / SAR Processing
-gdal>=3.4.0
+gdal==3.11.4
 rasterio>=1.3.0
 pyproj>=3.4.0
 shapely>=2.0.0
